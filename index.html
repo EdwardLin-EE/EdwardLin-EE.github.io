@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edward Lin, engineering projects</title>
+<meta name="claude:search" content="Portfolio of engineering projects by an electrical engineering student at Texas A&amp;M. White page with colored wires running from the name into a video of a PC stats display. Each project opens to photos, wiring, code and what went wrong.">
+<meta name="description" content="Projects by Edward Lin, electrical engineering student at Texas A&amp;M University.">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+.intro{padding:9vh 0 0;display:grid;gap:20px}
+.wires{display:block;width:100%;height:150px;margin-top:18px}
+.group{display:grid;gap:22px}
+.proj{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:center;color:inherit;text-decoration:none}
+.proj video{width:100%;border-radius:6px;background:#1a2140}
+.proj div{display:grid;gap:14px}
+.proj .go{color:var(--board);font-weight:600;text-decoration:underline}
+.kind{padding-bottom:12px;border-bottom:1px solid var(--rule)}
+@media(max-width:760px){.proj{grid-template-columns:minmax(0,1fr)}.wires{height:90px}.intro{padding-top:5vh}}
+</style></head><body>
+<header class="wrap intro">
+  <h1>Edward Lin</h1>
+  <p class="lead">I study electrical engineering at Texas A&amp;M, class of 2029, and I'm most interested in power and energy. These are things I've built, with the wiring, the code, and what broke along the way.</p>
+</header>
+<svg class="wires" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke-width="4" vector-effect="non-scaling-stroke" id="w"></g></svg>
+<main class="wrap">
+  <section class="group">
+    <h2 class="kind">Embedded electronics</h2>
+    <a class="proj" href="projects/pc-stats-display/index.html">
+      <video src="projects/pc-stats-display/images/demo.mp4" poster="projects/pc-stats-display/images/demo-poster.jpg" width="1120" height="630" muted loop playsinline aria-label="The display's cat jumps when GPU load goes from 8 to 100 percent"></video>
+      <div>
+        <h3 style="font-size:clamp(24px,3vw,32px)">PC stats display</h3>
+        <p>A small screen beside my monitor that shows live CPU, GPU and RAM readings, plus a pixel cat that reacts to them. In this clip I launch a game and the cat jumps.</p>
+        <span class="go">See how it was built</span>
+      </div>
+    </a>
+  </section>
+</main>
+<footer><div class="wrap"><a href="https://github.com/EdwardLin-EE">GitHub</a><a href="Edward-Lin-Portfolio.pdf">Printable version (PDF)</a></div></footer>
+<script>
+{
+  // The eight jumper wires, in their real colors
+  const c=["#d3372a","#8f6a1e","#1f9d55","#ea7a1a","#d9a400","#7c8794","#2563eb","#8e44c9"];
+  document.getElementById("w").innerHTML=c.map((k,i)=>{const y=12+i*9,z=66+i*9,x=520+i*20;return `<path stroke="${k}" vector-effect="non-scaling-stroke" d="M0 ${y} H${x} C${x+100} ${y} ${x+70} ${z} ${x+170} ${z} H1200"/>`}).join("");
+  const v=document.querySelector("video");
+  if(!matchMedia("(prefers-reduced-motion:reduce)").matches){v.autoplay=true;v.play().catch(()=>{})}
+}
+</script>
+</body></html>

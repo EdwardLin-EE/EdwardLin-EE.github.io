@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PC stats display, Edward Lin</title>
+<meta name="claude:search" content="Project write-up of a small ESP32 color screen that shows live CPU, GPU and RAM stats with a pixel cat. Has a demo video, an interactive wiring diagram, photos, problems solved and the source code.">
+<meta name="description" content="An ESP32 and a 2.8 inch screen that show live PC stats, with a pixel cat that reacts to load and temperature.">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.hero{display:grid;gap:18px;padding:4vh 0 32px}
+.clip{width:100%;border-radius:6px;background:#1a2140}
+main>section{margin-top:80px;display:grid;gap:22px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;border-block:1px solid var(--rule)}
+.facts div{padding:16px 16px 16px 0}dt{color:var(--soft);font-size:15px}dd{margin:0;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px);align-items:start}
+.two>div{display:grid;gap:14px}
+.path{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.path li{border-top:4px solid var(--c);padding-top:14px;display:grid;gap:8px;align-content:start}
+.path p{font-size:16px}
+.diagram svg{display:block;width:100%;height:auto;overflow:visible}
+.diagram path[data-w]{transition:opacity .15s,stroke-width .15s}
+.pick path[data-w]{opacity:.12}.pick path[data-w].on{opacity:1;stroke-width:6}
+.wiring{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,3vw,44px);align-items:center}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid var(--rule)}th{color:var(--soft);font-weight:400}
+td button{font:600 15px/1.2 inherit;font-family:inherit;color:inherit;background:none;border:0;padding:9px 0;cursor:pointer;display:flex;align-items:center;gap:8px}
+td button::before{content:"";width:22px;height:5px;border-radius:3px;background:var(--c)}
+td button[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+figure{margin:0;display:grid;gap:10px}figcaption{font-size:15px;color:var(--soft)}figcaption strong{color:var(--ink)}
+.shots img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px}
+.gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 24px}.gal img{width:100%;image-rendering:pixelated;border-radius:4px}
+.broke{display:grid;gap:30px}.broke article{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:12px 40px}
+@media(max-width:820px){.two,.path,.wiring,.broke article{grid-template-columns:minmax(0,1fr)}.facts,.gal{grid-template-columns:repeat(2,minmax(0,1fr))}main>section{margin-top:60px}}
+@media(max-width:480px){table{font-size:14px}td:last-child,th:last-child{display:none}}
+</style></head><body>
+<nav class="top wrap"><a href="../../index.html">Edward Lin</a><a href="https://github.com/EdwardLin-EE">GitHub</a></nav>
+<main class="wrap">
+  <div class="hero">
+    <h1>PC stats display</h1>
+    <p class="lead">A 2.8 inch screen beside my monitor that shows live CPU, GPU and RAM readings, with a pixel cat that reacts to what the PC is doing.</p>
+  </div>
+  <video class="clip" src="images/demo.mp4" poster="images/demo-poster.jpg" width="1120" height="630" controls muted loop playsinline aria-label="GPU load goes from 8 to 100 percent as a game starts. The cat jumps, then runs."></video>
+  <p style="margin:12px 0 28px;color:var(--soft)">Starting a game: GPU load goes from 8% to 100%, the cat jumps, then runs until things calm down.</p>
+  <dl class="facts">
+    <div><dt>Finished</dt><dd>December 2026</dd></div><div><dt>Board</dt><dd>ESP32 (ESP-WROOM-32)</dd></div>
+    <div><dt>Screen</dt><dd>2.8" ILI9341, 320 × 240</dd></div><div><dt>Code</dt><dd>C++ and Python</dd></div>
+  </dl>
+
+  <section><h2>From the PC to the screen</h2>
+    <ol class="path">
+      <li style="--c:#2563eb"><h3>The PC reads its own sensors</h3><p>Once a second, a Python script collects load, temperatures, memory, network speed and the time. GPU numbers come from the NVIDIA driver and CPU temperature from LibreHardwareMonitor.</p></li>
+      <li style="--c:#1f9d55"><h3>One line goes over USB</h3><p>All the numbers travel as a single line of text at 115200 baud. The script first asks each connected board who it is, so it only talks to the display.</p></li>
+      <li style="--c:#d3372a"><h3>The ESP32 draws it</h3><p>The board draws each part in its own memory, then sends it to the screen over SPI in one piece, so nothing flickers. The cat moves at up to 10 frames a second.</p></li>
+    </ol>
+  </section>
+
+  <section><h2>Eight wires, no breadboard</h2>
+    <p>Both boards use 3.3 V signals, so they connect directly. Choose a wire to follow it.</p>
+    <div class="wiring"><div class="diagram" id="dia"><svg id="wireSvg" viewBox="0 0 820 470" role="img" aria-label="Wiring diagram: ESP32 pins connected to display pins">
+<rect x="70" y="36" width="190" height="374" rx="10" fill="#1B1F24" stroke="#000"/>
+<rect x="115" y="46" width="100" height="90" rx="4" fill="#B9BEC4" stroke="#8A9096"/>
+<text x="165.0" y="96" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="13" fill="#333">ESP32</text>
+<text x="165.0" y="112" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#333">WROOM-32</text>
+<rect x="147.0" y="386" width="36" height="26" rx="3" fill="#C7CCD1" stroke="#8A9096"/>
+<text x="165.0" y="432" text-anchor="middle" font-family="IBM Plex Sans,sans-serif" font-size="11" fill="#56606E">micro-USB end (to PC)</text>
+<circle cx="90" cy="70" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="74" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">EN</text>
+<circle cx="90" cy="92" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="96" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">VP</text>
+<circle cx="90" cy="114" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="118" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">VN</text>
+<circle cx="90" cy="136" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="140" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D34</text>
+<circle cx="90" cy="158" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="162" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D35</text>
+<circle cx="90" cy="180" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="184" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D32</text>
+<circle cx="90" cy="202" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="206" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D33</text>
+<circle cx="90" cy="224" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="228" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D25</text>
+<circle cx="90" cy="246" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="250" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D26</text>
+<circle cx="90" cy="268" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="272" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D27</text>
+<circle cx="90" cy="290" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="294" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D14</text>
+<circle cx="90" cy="312" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="316" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D12</text>
+<circle cx="90" cy="334" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="338" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D13</text>
+<circle cx="90" cy="356" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="102" y="360" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">GND</text>
+<circle cx="90" cy="378" r="6" fill="#8E44C9" stroke="#8E44C9" stroke-width="2"/>
+<text x="102" y="382" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="600">VIN</text>
+<circle cx="240" cy="70" r="6" fill="#1F9D55" stroke="#1F9D55" stroke-width="2"/>
+<text x="228" y="74" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="600">D23</text>
+<circle cx="240" cy="92" r="6" fill="#D9A400" stroke="#D9A400" stroke-width="2"/>
+<text x="228" y="96" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="600">D22</text>
+<circle cx="240" cy="114" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="228" y="118" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">TX0</text>
+<circle cx="240" cy="136" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="228" y="140" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">RX0</text>
+<circle cx="240" cy="158" r="6" fill="#EA7A1A" stroke="#EA7A1A" stroke-width="2"/>
+<text x="228" y="162" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="600">D21</text>
+<circle cx="240" cy="180" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="228" y="184" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D19</text>
+<circle cx="240" cy="202" r="6" fill="#8F6A1E" stroke="#8F6A1E" stroke-width="2"/>
+<text x="228" y="206" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="600">D18</text>
+<circle cx="240" cy="224" r="6" fill="#7C8794" stroke="#7C8794" stroke-width="2"/>
+<text x="228" y="228" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="600">D5</text>
+<circle cx="240" cy="246" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="228" y="250" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">TX2</text>
+<circle cx="240" cy="268" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="228" y="272" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">RX2</text>
+<circle cx="240" cy="290" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="228" y="294" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D4</text>
+<circle cx="240" cy="312" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="228" y="316" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D2</text>
+<circle cx="240" cy="334" r="6" fill="#2A2F35" stroke="#8A9096" stroke-width="2"/>
+<text x="228" y="338" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="400">D15</text>
+<circle cx="240" cy="356" r="6" fill="#2563EB" stroke="#2563EB" stroke-width="2"/>
+<text x="228" y="360" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="600">GND</text>
+<circle cx="240" cy="378" r="6" fill="#D3372A" stroke="#D3372A" stroke-width="2"/>
+<text x="228" y="382" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="11" fill="#E6E9EC" font-weight="600">3V3</text>
+<rect x="626" y="36" width="150" height="368" rx="8" fill="#C62828" stroke="#8E1B1B"/>
+<text x="702" y="56" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="12" fill="#fff">2.8" TFT (back)</text>
+<rect x="634" y="75" width="12" height="12" fill="#3a0d0d" stroke="#2a0808"/>
+<text x="654" y="85" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="400">T_IRQ</text>
+<text x="750" y="85" font-family="IBM Plex Sans,sans-serif" font-size="10" fill="#FFCDCD" text-anchor="middle">—</text>
+<rect x="634" y="97" width="12" height="12" fill="#3a0d0d" stroke="#2a0808"/>
+<text x="654" y="107" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="400">T_DO</text>
+<text x="750" y="107" font-family="IBM Plex Sans,sans-serif" font-size="10" fill="#FFCDCD" text-anchor="middle">—</text>
+<rect x="634" y="119" width="12" height="12" fill="#3a0d0d" stroke="#2a0808"/>
+<text x="654" y="129" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="400">T_DIN</text>
+<text x="750" y="129" font-family="IBM Plex Sans,sans-serif" font-size="10" fill="#FFCDCD" text-anchor="middle">—</text>
+<rect x="634" y="141" width="12" height="12" fill="#3a0d0d" stroke="#2a0808"/>
+<text x="654" y="151" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="400">T_CS</text>
+<text x="750" y="151" font-family="IBM Plex Sans,sans-serif" font-size="10" fill="#FFCDCD" text-anchor="middle">—</text>
+<rect x="634" y="163" width="12" height="12" fill="#3a0d0d" stroke="#2a0808"/>
+<text x="654" y="173" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="400">T_CLK</text>
+<text x="750" y="173" font-family="IBM Plex Sans,sans-serif" font-size="10" fill="#FFCDCD" text-anchor="middle">—</text>
+<rect x="634" y="185" width="12" height="12" fill="#3a0d0d" stroke="#2a0808"/>
+<text x="654" y="195" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="400">SDO(MISO)</text>
+<text x="750" y="195" font-family="IBM Plex Sans,sans-serif" font-size="10" fill="#FFCDCD" text-anchor="middle">—</text>
+<rect x="634" y="207" width="12" height="12" fill="#D3372A" stroke="#2a0808"/>
+<text x="654" y="217" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="600">LED</text>
+<rect x="634" y="229" width="12" height="12" fill="#8F6A1E" stroke="#2a0808"/>
+<text x="654" y="239" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="600">SCK</text>
+<rect x="634" y="251" width="12" height="12" fill="#1F9D55" stroke="#2a0808"/>
+<text x="654" y="261" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="600">SDI(MOSI)</text>
+<rect x="634" y="273" width="12" height="12" fill="#EA7A1A" stroke="#2a0808"/>
+<text x="654" y="283" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="600">DC</text>
+<rect x="634" y="295" width="12" height="12" fill="#D9A400" stroke="#2a0808"/>
+<text x="654" y="305" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="600">RESET</text>
+<rect x="634" y="317" width="12" height="12" fill="#7C8794" stroke="#2a0808"/>
+<text x="654" y="327" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="600">CS</text>
+<rect x="634" y="339" width="12" height="12" fill="#2563EB" stroke="#2a0808"/>
+<text x="654" y="349" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="600">GND</text>
+<rect x="634" y="361" width="12" height="12" fill="#8E44C9" stroke="#2a0808"/>
+<text x="654" y="371" font-family="JetBrains Mono,monospace" font-size="11" fill="#fff" font-weight="600">VCC</text>
+<path d="M82,378 H46 V448 H530 V367 H632" fill="none" stroke="#8E44C9" data-w="vcc" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M248,356 H450 V345 H632" fill="none" stroke="#2563EB" data-w="gnd" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M248,224 H420 V323 H632" fill="none" stroke="#7C8794" data-w="cs" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M248,92 H330 V301 H632" fill="none" stroke="#D9A400" data-w="rst" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M248,158 H360 V279 H632" fill="none" stroke="#EA7A1A" data-w="dc" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M248,70 H300 V257 H632" fill="none" stroke="#1F9D55" data-w="mosi" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M248,202 H390 V235 H632" fill="none" stroke="#8F6A1E" data-w="sck" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M248,378 H480 V213 H632" fill="none" stroke="#D3372A" data-w="led" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg></div>
+      <table><thead><tr><th>Wire</th><th>Screen</th><th>ESP32</th><th>Job</th></tr></thead><tbody id="tb"><tr data-w="gnd"><td><button type="button" style="--c:#2563eb">Blue</button></td><td>GND</td><td>GND</td><td>Shared ground</td></tr><tr data-w="cs"><td><button type="button" style="--c:#7c8794">Gray</button></td><td>CS</td><td>D5</td><td>Tells the screen to listen</td></tr><tr data-w="rst"><td><button type="button" style="--c:#d9a400">Yellow</button></td><td>RESET</td><td>D22</td><td>Restarts the screen chip</td></tr><tr data-w="dc"><td><button type="button" style="--c:#ea7a1a">Orange</button></td><td>DC</td><td>D21</td><td>Marks commands or picture data</td></tr><tr data-w="mosi"><td><button type="button" style="--c:#1f9d55">Green</button></td><td>SDI (MOSI)</td><td>D23</td><td>Carries the data</td></tr><tr data-w="sck"><td><button type="button" style="--c:#8f6a1e">Gold</button></td><td>SCK</td><td>D18</td><td>Clock that times the data</td></tr><tr data-w="led"><td><button type="button" style="--c:#d3372a">Red</button></td><td>LED</td><td>3V3</td><td>Backlight power</td></tr><tr data-w="vcc"><td><button type="button" style="--c:#8e44c9">Purple</button></td><td>VCC</td><td>VIN</td><td>5 V power for the screen board</td></tr></tbody></table></div>
+    <div class="two shots">
+      <figure><img src="images/parts.jpg" width="1500" height="782" alt="Red display board and black ESP32 board side by side before wiring" loading="lazy"><figcaption>The screen and the ESP32 before wiring.</figcaption></figure>
+      <figure><img src="images/wiring.jpg" width="1200" height="1037" alt="Eight colored jumper wires joining the display to the ESP32" loading="lazy"><figcaption>All eight wires in place.</figcaption></figure>
+    </div>
+  </section>
+
+  <section><h2>What broke, and the fix</h2>
+    <div class="broke">
+      <article><h3>The first version only showed white</h3><p>I started with an Arduino Nano. The backlight came on but nothing was ever drawn. The Nano sends 5 V signals and the screen's chip is made for 3.3 V, and the Nano's 3.3 V pin is too weak to run the screen. Moving to an ESP32, which uses 3.3 V throughout, fixed it.</p></article>
+      <article><h3>Which power pin is safe</h3><p>A tiny pair of solder pads on the back of the screen, marked J1, decides whether it takes 5 V or 3.3 V. Mine are open, so the screen's own regulator is active and power goes to the 5 V pin. I checked that before wiring the ESP32.</p></article>
+      <article><h3>The PC couldn't see the board</h3><p>The ESP32 had power but no serial port appeared. Device Manager listed its CP2102 USB chip without a driver. Installing the Silicon Labs driver brought up the port, and a blinking LED test confirmed uploads worked.</p></article>
+    </div>
+  </section>
+
+  <section><h2>What the cat is telling you</h2>
+    <p>Each animation is tied to a real reading, so a glance is enough.</p>
+    <div class="gal"><figure><img src="images/cat-walk.png" width="320" height="240" alt="Screen: normal use" loading="lazy"><figcaption><strong>Normal use.</strong> It strolls, and sometimes sits.</figcaption></figure><figure><img src="images/cat-startle.png" width="320" height="240" alt="Screen: load jumps" loading="lazy"><figcaption><strong>Load jumps.</strong> GPU up 40 points or CPU up 50 in a second.</figcaption></figure><figure><img src="images/cat-run.png" width="320" height="240" alt="Screen: working hard" loading="lazy"><figcaption><strong>Working hard.</strong> CPU or GPU at 80% or more.</figcaption></figure><figure><img src="images/cat-hot.png" width="320" height="240" alt="Screen: running hot" loading="lazy"><figcaption><strong>Running hot.</strong> CPU or GPU at 85°C or more. The fan starts at 75°C.</figcaption></figure><figure><img src="images/cat-box.png" width="320" height="240" alt="Screen: idle" loading="lazy"><figcaption><strong>Idle.</strong> Under 10% load for 20 seconds, it may hide in the box.</figcaption></figure><figure><img src="images/cat-sleep.png" width="320" height="240" alt="Screen: no data" loading="lazy"><figcaption><strong>No data.</strong> Nothing from the PC for 3 seconds, so it naps.</figcaption></figure></div>
+    <p style="color:var(--soft);font-size:15px">These six are the display code's own output, drawn on a PC with sample numbers. The video above is the real screen.</p>
+  </section>
+
+  <section><h2>The code</h2>
+    <p><a href="https://github.com/EdwardLin-EE/EdwardLin-EE.github.io/blob/main/projects/pc-stats-display/code/pc_stats_cat.ino">Display code (C++)</a> runs on the ESP32. <a href="https://github.com/EdwardLin-EE/EdwardLin-EE.github.io/blob/main/projects/pc-stats-display/code/pc_stats_sender.py">Sender script (Python)</a> runs on the PC and starts with Windows.</p>
+    <p>I wired it, set it up and tested it on my own PC. The code was developed with help from Claude, an AI assistant.</p>
+  </section>
+</main>
+<footer><div class="wrap"><a href="../../index.html">All projects</a><a href="https://github.com/EdwardLin-EE">GitHub</a><a href="../../Edward-Lin-Portfolio.pdf">Printable version (PDF)</a></div></footer>
+<script>
+{
+  const dia=document.getElementById("dia"),tb=document.getElementById("tb");let held=null;
+  const show=id=>{dia.classList.toggle("pick",!!id);dia.querySelectorAll("path[data-w]").forEach(p=>p.classList.toggle("on",p.dataset.w===id))};
+  tb.querySelectorAll("tr").forEach(r=>{
+    const b=r.querySelector("button"),id=r.dataset.w;b.setAttribute("aria-pressed","false");
+    r.addEventListener("mouseenter",()=>show(id));r.addEventListener("mouseleave",()=>show(held));
+    b.addEventListener("click",()=>{held=held===id?null:id;tb.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b&&held===id)));show(held)});
+  });
+}
+</script>
+</body></html>
