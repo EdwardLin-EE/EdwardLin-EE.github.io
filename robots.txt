@@ -1,0 +1,3 @@
+# Pages carry a noindex tag. PDFs cannot, so keep crawlers off them here.
+User-agent: *
+Disallow: /*.pdf$
