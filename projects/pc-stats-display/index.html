@@ -25,9 +25,10 @@ td button{font:600 15px/1.2 inherit;font-family:inherit;color:inherit;background
 td button::before{content:"";width:22px;height:5px;border-radius:3px;background:var(--c)}
 td button[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 figure{margin:0;display:grid;gap:10px}figcaption{font-size:15px;color:var(--soft)}figcaption strong{color:var(--ink)}
-.shots img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px}
+.shots img{width:100%;height:auto;border-radius:4px}
 .gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 24px}.gal img{width:100%;image-rendering:pixelated;border-radius:4px}
 .broke{display:grid;gap:30px}.broke article{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:12px 40px}
+.shots{grid-template-columns:minmax(0,192fr) minmax(0,116fr)}
 @media(max-width:820px){.two,.path,.wiring,.broke article{grid-template-columns:minmax(0,1fr)}.facts,.gal{grid-template-columns:repeat(2,minmax(0,1fr))}main>section{margin-top:60px}}
 @media(max-width:480px){table{font-size:14px}td:last-child,th:last-child{display:none}}
 </style></head><body>
